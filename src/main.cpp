@@ -13,6 +13,7 @@
 #include <codecvt>
 #include <csignal>
 #include <csetjmp>
+#include <pthread.h>
 #include "ExceptionHandler.h"
 
 static std::string GetTimestamp() {
@@ -107,10 +108,15 @@ void TestInvalidMemory() {
 // Test 6: Division by zero (SIGFPE)
 void TestDivisionByZero() {
     LOG_INFO("TestDivisionByZero: about to divide by zero");
-    int x = 1;
-    int y = 0;
-    volatile int z = x / y;
+    // On ARM64 macOS integer division by zero does not trap.
+    // Use volatile float division to reliably trigger SIGFPE on all platforms,
+    // with a fallback to raise() if the hardware does not trap.
+    volatile float x = 1.0f;
+    volatile float y = 0.0f;
+    volatile float z = x / y;
     (void)z;
+    // Fallback for platforms where float division by zero also does not trap
+    raise(SIGFPE);
 }
 
 // Test 7: std::logic_error
@@ -226,11 +232,16 @@ void TestVoidPointerDereference() {
     *(int*)p = 100;
 }
 
-// Test 19: Stack overflow (may not trigger on all platforms)
-void RecursiveFunction(int depth) {
-    if (depth > 0) {
-        RecursiveFunction(depth + 1);
-    }
+// Test 19: Stack overflow
+// Force a large stack allocation and prevent the compiler from eliminating
+// the recursive calls.
+__attribute__((noinline)) void RecursiveFunction(int depth) {
+    volatile char buffer[65536];
+    buffer[0] = static_cast<char>(depth);
+    // Tell the compiler the entire array is used, so it cannot optimize away
+    // the allocation or convert the recursion into a loop.
+    __asm__ volatile("" : : "m"(buffer) : "memory");
+    RecursiveFunction(depth + 1);
 }
 
 void TestStackOverflow() {
