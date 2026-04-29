@@ -44,6 +44,8 @@ std::string get_signal_name(int sig) {
         case SIGBUS:  return "SIGBUS (Bus error)";
         case SIGILL:  return "SIGILL (Illegal instruction)";
         case SIGTRAP: return "SIGTRAP (Trace/breakpoint trap)";
+        case SIGPIPE: return "SIGPIPE (Broken pipe)";
+        case SIGSYS:  return "SIGSYS (Bad system call)";
         default:       return "Unknown signal (" + std::to_string(sig) + ")";
     }
 }
@@ -93,6 +95,22 @@ void ExceptionHandler::init(const std::string& log_filename) {
     });
     std::signal(SIGBUS, [](int sig) {
         log_stacktrace("SIGBUS", sig);
+        std::_Exit(1);
+    });
+    std::signal(SIGILL, [](int sig) {
+        log_stacktrace("SIGILL", sig);
+        std::_Exit(1);
+    });
+    std::signal(SIGTRAP, [](int sig) {
+        log_stacktrace("SIGTRAP", sig);
+        std::_Exit(1);
+    });
+    std::signal(SIGPIPE, [](int sig) {
+        log_stacktrace("SIGPIPE", sig);
+        std::_Exit(1);
+    });
+    std::signal(SIGSYS, [](int sig) {
+        log_stacktrace("SIGSYS", sig);
         std::_Exit(1);
     });
 }

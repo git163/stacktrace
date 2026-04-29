@@ -11,6 +11,8 @@
 #include <functional>
 #include <locale>
 #include <codecvt>
+#include <csignal>
+#include <csetjmp>
 #include "exception_handler.h"
 
 static std::string get_timestamp() {
@@ -242,6 +244,138 @@ void test_abort() {
     std::abort();
 }
 
+// Test 21: SIGILL (Illegal instruction)
+void test_illegal_instruction() {
+    LOG_INFO("test_illegal_instruction: triggering illegal instruction");
+#if defined(__x86_64__) || defined(_M_X64)
+    __asm__ volatile(".byte 0xFF, 0xFF, 0xFF, 0xFF");
+#elif defined(__aarch64__)
+    __asm__ volatile(".long 0xFFFFFFFF");
+#else
+    raise(SIGILL);
+#endif
+}
+
+// Test 22: SIGTRAP (Trace/breakpoint trap)
+void test_sigtrap() {
+    LOG_INFO("test_sigtrap: raising SIGTRAP");
+    raise(SIGTRAP);
+}
+
+// Test 23: std::bad_alloc
+void test_bad_alloc() {
+    LOG_INFO("test_bad_alloc: about to allocate huge memory");
+    std::vector<int> v;
+    v.resize(SIZE_MAX);
+}
+
+// Test 24: std::bad_cast
+void test_bad_cast() {
+    LOG_INFO("test_bad_cast: triggering bad_cast");
+    struct Base { virtual ~Base() {} };
+    struct Derived : Base {};
+    Base* b = new Derived();
+    try {
+        Derived* d = dynamic_cast<Derived*>(b);
+        (void)d;
+    } catch (...) {
+        // 通常 bad_cast 不抛出而是返回 nullptr
+    }
+    delete b;
+
+    // 强制触发 bad_cast
+    struct A { virtual ~A() {} };
+    struct B { virtual ~B() {} };
+    struct C : A, B {};
+    A* a = new C();
+    B* b_ptr = dynamic_cast<B*>(a);
+    (void)b_ptr;
+}
+
+// Test 25: std::bad_typeid
+void test_bad_typeid() {
+    LOG_INFO("test_bad_typeid: triggering bad_typeid");
+    struct Polymorphic { virtual ~Polymorphic() {} };
+    Polymorphic* p = nullptr;
+    try {
+        typeid(*p);
+    } catch (...) {
+        ExceptionHandler::log_stacktrace("bad_typeid caught in catch");
+    }
+}
+
+// Test 26: std::bad_exception
+void test_bad_exception() {
+    LOG_INFO("test_bad_exception: throwing bad_exception");
+    throw std::bad_exception();
+}
+
+// Test 27: null function pointer call
+void test_null_function_pointer() {
+    LOG_INFO("test_null_function_pointer: calling null function pointer");
+    typedef void (*FuncPtr)();
+    FuncPtr fp = nullptr;
+    fp();
+}
+
+// Test 28: assertion failure (SIGABRT variant)
+void test_assertion_failure() {
+    LOG_INFO("test_assertion_failure: triggering assertion-like condition");
+    bool condition = false;
+    if (!condition) {
+        LOG_ERROR("Assertion failed: condition must be true");
+        std::terminate();
+    }
+}
+
+// Test 29: exception in constructor
+struct ThrowingInConstructor {
+    ThrowingInConstructor() {
+        LOG_INFO("ThrowingInConstructor: constructor throwing");
+        throw std::runtime_error("exception in constructor");
+    }
+};
+
+void test_exception_in_constructor() {
+    LOG_INFO("test_exception_in_constructor: creating object that throws in ctor");
+    try {
+        ThrowingInConstructor obj;
+    } catch (...) {
+        LOG_INFO("test_exception_in_constructor: caught exception from constructor");
+        ExceptionHandler::log_stacktrace("exception in constructor");
+    }
+}
+
+// Test 30: exception in destructor (during stack unwinding)
+struct ThrowingInDestructor {
+    ~ThrowingInDestructor() {
+        LOG_INFO("ThrowingInDestructor: destructor throwing");
+        throw std::runtime_error("exception in destructor");
+    }
+};
+
+void test_exception_in_destructor() {
+    LOG_INFO("test_exception_in_destructor: creating object that throws in dtor");
+    try {
+        ThrowingInDestructor obj;
+    } catch (...) {
+        LOG_INFO("test_exception_in_destructor: caught exception from destructor");
+        ExceptionHandler::log_stacktrace("exception in destructor");
+    }
+}
+
+// Test 31: SIGPIPE (broken pipe)
+void test_sigpipe() {
+    LOG_INFO("test_sigpipe: triggering SIGPIPE");
+    raise(SIGPIPE);
+}
+
+// Test 32: SIGSYS (bad system call)
+void test_sigsys() {
+    LOG_INFO("test_sigsys: triggering SIGSYS");
+    raise(SIGSYS);
+}
+
 // ============================================================================
 // Test Runner
 // ============================================================================
@@ -274,6 +408,18 @@ void run_test(const std::string& name, int test_case) {
             case 18: test_void_pointer_dereference(); break;
             case 19: test_stack_overflow(); break;
             case 20: test_abort(); break;
+            case 21: test_illegal_instruction(); break;
+            case 22: test_sigtrap(); break;
+            case 23: test_bad_alloc(); break;
+            case 24: test_bad_cast(); break;
+            case 25: test_bad_typeid(); break;
+            case 26: test_bad_exception(); break;
+            case 27: test_null_function_pointer(); break;
+            case 28: test_assertion_failure(); break;
+            case 29: test_exception_in_constructor(); break;
+            case 30: test_exception_in_destructor(); break;
+            case 31: test_sigpipe(); break;
+            case 32: test_sigsys(); break;
             default: LOG_ERROR("Unknown test case: " << test_case);
         }
     } catch (const std::exception& e) {
@@ -312,16 +458,28 @@ int main(int argc, char* argv[]) {
         {"std::overflow_error",                    12},
         {"std::underflow_error",                   13},
         {"Re-throw Exception",                     14},
-        {"Multiple Exceptions in Sequence",        15},
-        {"Exception with Inner Exception",         16},
-        {"Async/Future Exception",                 17},
-        {"Void Pointer Dereference",               18},
-        {"Stack Overflow",                         19},
-        {"Abort Signal (SIGABRT)",                 20},
+        {"Multiple Exceptions in Sequence",         15},
+        {"Exception with Inner Exception",          16},
+        {"Async/Future Exception",                  17},
+        {"Void Pointer Dereference",                18},
+        {"Stack Overflow",                          19},
+        {"Abort Signal (SIGABRT)",                  20},
+        {"Illegal Instruction (SIGILL)",            21},
+        {"Trace Trap (SIGTRAP)",                    22},
+        {"std::bad_alloc",                          23},
+        {"std::bad_cast",                           24},
+        {"std::bad_typeid",                         25},
+        {"std::bad_exception",                      26},
+        {"Null Function Pointer Call",              27},
+        {"Assertion Failure",                        28},
+        {"Exception in Constructor",                29},
+        {"Exception in Destructor",                 30},
+        {"Broken Pipe (SIGPIPE)",                   31},
+        {"Bad System Call (SIGSYS)",                32},
     };
 
-    std::vector<int> safe_tests = {1, 2, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17};
-    std::vector<int> crash_tests = {3, 5, 6, 18, 19, 20};
+    std::vector<int> safe_tests = {1, 2, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 23, 24, 25, 26, 28, 29, 30};
+    std::vector<int> crash_tests = {3, 5, 6, 18, 19, 20, 21, 22, 27, 31, 32};
 
     if (argc > 1) {
         int test_case = std::stoi(argv[1]);
