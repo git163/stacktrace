@@ -194,7 +194,7 @@ void ExceptionHandler::Init(const std::string& logFilename) {
     // Set up an alternate signal stack so that stack-overflow crashes
     // (SIGSEGV / SIGBUS) can be handled even when the main stack is exhausted.
     static constexpr size_t ALT_STACK_SIZE = 64 * 1024;
-    static char altStack[ALT_STACK_SIZE];
+    alignas(16 * 1024) static char altStack[ALT_STACK_SIZE];
     stack_t ss;
     ss.ss_sp = altStack;
     ss.ss_size = ALT_STACK_SIZE;
