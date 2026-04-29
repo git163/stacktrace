@@ -180,14 +180,14 @@ std::string Stacktrace::ToString() const {
         unsigned int srcLine = st[i].source_line();
         if (!srcFile.empty() && srcLine > 0) {
             oss << " at " << srcFile << ":" << srcLine;
-        } else if (!srcFile.empty()) {
-            oss << " at " << srcFile;
         } else {
-            // Fallback to ResolveAddress
+            // Fallback to ResolveAddress (atos / addr2line)
             std::string resolved = ResolveAddress(const_cast<void*>(addr));
             std::string loc = ExtractFileLine(resolved);
             if (!loc.empty()) {
                 oss << " at " << loc;
+            } else if (!srcFile.empty()) {
+                oss << " at " << srcFile;
             }
         }
 

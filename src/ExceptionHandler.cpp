@@ -18,7 +18,6 @@ namespace {
 }
 
 std::string ExceptionHandler::logFilename_;
-ExceptionHandler::LogHook ExceptionHandler::logHook_;
 ExceptionHandler::LogCallback ExceptionHandler::logCallback_;
 
 std::string GetTimestamp() {
@@ -52,26 +51,27 @@ std::string GetSignalName(int sig) {
     }
 }
 
-void WriteLogHeader(std::ofstream& ofs, const std::string& reason, int signalNum = 0) {
-    ofs << "╔════════════════════════════════════════════════════════════════════════╗" << std::endl;
-    ofs << "║ STACK TRACE LOG ENTRY                                                    ║" << std::endl;
-    ofs << "╠════════════════════════════════════════════════════════════════════════╣" << std::endl;
-    ofs << "║ Timestamp: " << GetTimestamp() << std::endl;
-    ofs << "║ Thread ID:  " << GetThreadId() << std::endl;
-    ofs << "║ Reason:     " << reason << std::endl;
+static std::string BuildLogContent(const std::string& reason, int signalNum,
+                                    const std::string& stacktrace) {
+    std::ostringstream oss;
+    oss << "╔════════════════════════════════════════════════════════════════════════╗" << std::endl;
+    oss << "║ STACK TRACE LOG ENTRY                                                    ║" << std::endl;
+    oss << "╠════════════════════════════════════════════════════════════════════════╣" << std::endl;
+    oss << "║ Timestamp: " << GetTimestamp() << std::endl;
+    oss << "║ Thread ID:  " << GetThreadId() << std::endl;
+    oss << "║ Reason:     " << reason << std::endl;
     if (signalNum > 0) {
-        ofs << "║ Signal:     " << GetSignalName(signalNum) << " (" << signalNum << ")" << std::endl;
+        oss << "║ Signal:     " << GetSignalName(signalNum) << " (" << signalNum << ")" << std::endl;
     }
-    ofs << "╠════════════════════════════════════════════════════════════════════════╣" << std::endl;
-    ofs << "║ Stack Trace:                                                             ║" << std::endl;
-    ofs << "╚════════════════════════════════════════════════════════════════════════╝" << std::endl;
-
-    ofs << StacktraceNS::Stacktrace::Capture() << std::endl;
-
-    ofs << "╔════════════════════════════════════════════════════════════════════════╗" << std::endl;
-    ofs << "║ END OF STACK TRACE                                                      ║" << std::endl;
-    ofs << "╚════════════════════════════════════════════════════════════════════════╝" << std::endl;
-    ofs << std::endl;
+    oss << "╠════════════════════════════════════════════════════════════════════════╣" << std::endl;
+    oss << "║ Stack Trace:                                                             ║" << std::endl;
+    oss << "╚════════════════════════════════════════════════════════════════════════╝" << std::endl;
+    oss << stacktrace << std::endl;
+    oss << "╔════════════════════════════════════════════════════════════════════════╗" << std::endl;
+    oss << "║ END OF STACK TRACE                                                      ║" << std::endl;
+    oss << "╚════════════════════════════════════════════════════════════════════════╝" << std::endl;
+    oss << std::endl;
+    return oss.str();
 }
 
 void ExceptionHandler::Init(const std::string& logFilename) {
@@ -118,37 +118,38 @@ void ExceptionHandler::Init(const std::string& logFilename) {
 
 void ExceptionHandler::LogStacktrace(const std::string& reason, int signalNum) {
     if (loggingInProgress.exchange(true)) {
-        std::cerr << "[" << GetTimestamp() << "] [WARN] LogStacktrace re-entrant call detected, ignoring" << std::endl;
+        std::string msg = "[" + GetTimestamp() + "] [WARN] LogStacktrace re-entrant call detected, ignoring";
+        if (logCallback_) {
+            logCallback_(LogLevel::WARN, msg);
+        } else {
+            std::cerr << msg << std::endl;
+        }
         return;
     }
 
     std::lock_guard<std::mutex> lock(logMutex);
 
+    std::string stacktrace = StacktraceNS::Stacktrace::Capture();
+    std::string content = BuildLogContent(reason, signalNum, stacktrace);
+
     std::ofstream ofs(logFilename_, std::ios::app);
     if (ofs) {
-        WriteLogHeader(ofs, reason, signalNum);
-        std::string msg = "Stack trace logged to " + logFilename_;
-        if (logCallback_) {
-            logCallback_(LogLevel::INFO, msg);
-        } else {
-            std::cerr << "[" << GetTimestamp() << "] [INFO] " << msg << std::endl;
-        }
+        ofs << content;
 
-        // Call log hook if set (for custom log forwarding, e.g., to syslog)
-        if (logHook_) {
-            std::ifstream ifs(logFilename_, std::ios::ate);
-            if (ifs) {
-                std::string content((std::istreambuf_iterator<char>(ifs)),
-                                     std::istreambuf_iterator<char>());
-                logHook_(logFilename_, content);
-            }
+        // If LogCallback is set, forward the full stacktrace content through it
+        if (logCallback_) {
+            logCallback_(LogLevel::FATAL, content);
+        } else {
+            std::cerr << "[" << GetTimestamp() << "] [INFO] Stack trace logged to "
+                      << logFilename_ << std::endl;
         }
     } else {
         std::string msg = "Failed to open log file: " + logFilename_;
         if (logCallback_) {
-            logCallback_(LogLevel::ERROR, msg);
+            logCallback_(LogLevel::ERROR, msg + "\n" + content);
         } else {
             std::cerr << "[" << GetTimestamp() << "] [ERROR] " << msg << std::endl;
+            std::cerr << content << std::endl;
         }
     }
 
@@ -157,14 +158,6 @@ void ExceptionHandler::LogStacktrace(const std::string& reason, int signalNum) {
 
 std::string ExceptionHandler::GetLogFilename() {
     return logFilename_;
-}
-
-void ExceptionHandler::SetLogHook(LogHook hook) {
-    logHook_ = std::move(hook);
-}
-
-ExceptionHandler::LogHook ExceptionHandler::GetLogHook() {
-    return logHook_;
 }
 
 void ExceptionHandler::SetLogCallback(LogCallback callback) {
