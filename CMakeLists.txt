@@ -4,13 +4,36 @@ project(HelloWorld)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_definitions(-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED)
+# Platform detection
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_definitions(-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED)
+endif()
 
-set(BOOST_ROOT /opt/homebrew)
-find_package(Boost REQUIRED)
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    add_definitions(-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED)
+endif()
 
-include_directories(${CMAKE_SOURCE_DIR}/include)
+# Include directories
+include_directories(${CMAKE_SOURCE_DIR}/src/include)
 
+# Add stacktrace subdirectory
+add_subdirectory(stacktrace)
+
+# Find Boost if available
+find_package(Boost QUIET)
+if(Boost_FOUND)
+    message(STATUS "Main project: Boost found")
+else()
+    message(STATUS "Main project: Boost not found, using native stacktrace")
+endif()
+
+# Main executable
 add_executable(hello src/main.cpp src/exception_handler.cpp)
 
-target_include_directories(hello PRIVATE ${Boost_INCLUDE_DIRS})
+# Link with stacktrace library
+target_link_libraries(hello PRIVATE stacktrace)
+
+# Link Boost if available
+if(Boost_FOUND)
+    target_link_libraries(hello PRIVATE Boost::boost)
+endif()

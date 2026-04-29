@@ -1,6 +1,6 @@
 #include "exception_handler.h"
 
-#include <boost/stacktrace.hpp>
+#include <stacktrace/stacktrace.h>
 #include <fstream>
 #include <iostream>
 #include <mutex>
@@ -64,8 +64,7 @@ void write_log_header(std::ofstream& ofs, const std::string& reason, int signal_
     ofs << "║ Stack Trace:                                                             ║" << std::endl;
     ofs << "╚════════════════════════════════════════════════════════════════════════╝" << std::endl;
 
-    boost::stacktrace::stacktrace st = boost::stacktrace::stacktrace();
-    ofs << st << std::endl;
+    ofs << stacktrace::Stacktrace::capture() << std::endl;
 
     ofs << "╔════════════════════════════════════════════════════════════════════════╗" << std::endl;
     ofs << "║ END OF STACK TRACE                                                      ║" << std::endl;
