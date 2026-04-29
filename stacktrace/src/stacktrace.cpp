@@ -6,6 +6,11 @@
 #include <cstring>
 #include <memory>
 #include <array>
+#include <regex>
+
+#ifndef STACKTRACE_HAS_BOOST
+#include <cxxabi.h>
+#endif
 
 #ifdef STACKTRACE_HAS_BOOST
 #include <boost/stacktrace.hpp>
@@ -24,6 +29,72 @@ Stacktrace::Stacktrace(size_t maxFrames) {
 }
 
 Stacktrace::~Stacktrace() = default;
+
+// Extract file:line from resolved address string
+// Supports:
+//   macOS atos: "symbol (in lib) (file.cpp:123)"
+//   Linux addr2line: "function_name at /path/file.cpp:123"
+//   addr2line fallback: "/path/file.cpp:123"
+static std::string ExtractFileLine(const std::string& resolved) {
+    if (resolved.empty()) return "";
+
+    // Linux addr2line format: last part is " at file:line" or just "file:line"
+    size_t atPos = resolved.rfind(" at ");
+    if (atPos != std::string::npos) {
+        std::string loc = resolved.substr(atPos + 4);
+        size_t colonPos = loc.rfind(':');
+        if (colonPos != std::string::npos && colonPos > 0) {
+            bool isNumber = true;
+            for (size_t i = colonPos + 1; i < loc.size(); ++i) {
+                if (!std::isdigit(static_cast<unsigned char>(loc[i]))) {
+                    isNumber = false;
+                    break;
+                }
+            }
+            if (isNumber) return loc;
+        }
+    }
+
+    // macOS atos format: "(file.cpp:line)" at the very end
+    size_t closeParen = resolved.rfind(')');
+    if (closeParen != std::string::npos && closeParen == resolved.size() - 1) {
+        size_t openParen = resolved.rfind('(', closeParen);
+        if (openParen != std::string::npos) {
+            std::string inside = resolved.substr(openParen + 1, closeParen - openParen - 1);
+            size_t colonPos = inside.rfind(':');
+            if (colonPos != std::string::npos && colonPos > 0) {
+                bool isNumber = true;
+                for (size_t i = colonPos + 1; i < inside.size(); ++i) {
+                    if (!std::isdigit(static_cast<unsigned char>(inside[i]))) {
+                        isNumber = false;
+                        break;
+                    }
+                }
+                if (isNumber) return inside;
+            }
+        }
+    }
+
+    // Raw file:line anywhere in string
+    static const std::regex fileLineRe(R"(([^\s:]+:\d+))");
+    std::smatch match;
+    if (std::regex_search(resolved, match, fileLineRe)) {
+        std::string candidate = match[1].str();
+        size_t colonPos = candidate.rfind(':');
+        if (colonPos != std::string::npos && colonPos > 0) {
+            bool isNumber = true;
+            for (size_t i = colonPos + 1; i < candidate.size(); ++i) {
+                if (!std::isdigit(static_cast<unsigned char>(candidate[i]))) {
+                    isNumber = false;
+                    break;
+                }
+            }
+            if (isNumber) return candidate;
+        }
+    }
+
+    return "";
+}
 
 std::string Stacktrace::ResolveAddress(void* address) {
     std::string result;
@@ -75,7 +146,7 @@ std::string Stacktrace::ResolveAddress(void* address) {
              reinterpret_cast<uintptr_t>(address));
     FILE* f = popen(cmd, "r");
     if (f) {
-        char func[128] = {0}, loc[128] = {0};
+        char func[256] = {0}, loc[256] = {0};
         if (fgets(func, sizeof(func), f) && fgets(loc, sizeof(loc), f)) {
             size_t len;
             len = strlen(func); if (len > 0 && func[len-1] == '\n') func[len-1] = 0;
@@ -103,12 +174,24 @@ std::string Stacktrace::ToString() const {
         } else {
             oss << "0x" << std::hex << reinterpret_cast<uintptr_t>(addr);
         }
-        oss << "\n";
 
-        std::string resolved = ResolveAddress(const_cast<void*>(addr));
-        if (!resolved.empty()) {
-            oss << "    -> " << resolved << "\n";
+        // Use Boost's source location directly if available
+        std::string srcFile = st[i].source_file();
+        unsigned int srcLine = st[i].source_line();
+        if (!srcFile.empty() && srcLine > 0) {
+            oss << " at " << srcFile << ":" << srcLine;
+        } else if (!srcFile.empty()) {
+            oss << " at " << srcFile;
+        } else {
+            // Fallback to ResolveAddress
+            std::string resolved = ResolveAddress(const_cast<void*>(addr));
+            std::string loc = ExtractFileLine(resolved);
+            if (!loc.empty()) {
+                oss << " at " << loc;
+            }
         }
+
+        oss << "\n";
     }
     return oss.str();
 #else
@@ -124,15 +207,26 @@ std::string Stacktrace::ToStringWithLineInfo() const {
         const auto& frame = frames_[i];
         oss << std::setw(2) << i << "# ";
 
+        std::string symbolName;
         if (!frame.symbol.empty()) {
-            oss << Demangle(frame.symbol.c_str());
+            symbolName = Demangle(frame.symbol.c_str());
+            oss << symbolName;
         } else if (frame.address) {
             oss << "0x" << std::hex << reinterpret_cast<uintptr_t>(frame.address);
         } else {
             oss << "(unknown)";
         }
 
-        if (!frame.filename.empty()) {
+        // Try to resolve source location via atos/addr2line
+        std::string location;
+        if (frame.address) {
+            std::string resolved = ResolveAddress(frame.address);
+            location = ExtractFileLine(resolved);
+        }
+
+        if (!location.empty()) {
+            oss << " at " << location;
+        } else if (!frame.filename.empty()) {
             oss << " in " << frame.filename;
             if (frame.lineNumber > 0) {
                 oss << ":" << std::dec << frame.lineNumber;
@@ -140,13 +234,6 @@ std::string Stacktrace::ToStringWithLineInfo() const {
         }
 
         oss << "\n";
-
-        if (frame.address) {
-            std::string resolved = ResolveAddress(frame.address);
-            if (!resolved.empty()) {
-                oss << "    -> " << resolved << "\n";
-            }
-        }
     }
     return oss.str();
 }
@@ -160,13 +247,11 @@ std::string Stacktrace::Capture(size_t maxFrames) {
     return st.ToString();
 }
 
-void Stacktrace::CaptureImpl() {
 #ifdef STACKTRACE_HAS_BOOST
+void Stacktrace::CaptureImpl() {
     // When using Boost, the actual capture happens in ToString()
-#else
-    // Non-boost implementations define their own CaptureImpl
-#endif
 }
+#endif
 
 std::string Demangle(const char* name) {
     if (!name) return "";

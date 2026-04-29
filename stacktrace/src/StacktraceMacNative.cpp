@@ -7,6 +7,7 @@
 #include <libunwind.h>
 #include <memory>
 #include <cstdlib>
+#include <execinfo.h>
 
 namespace StacktraceNS {
 

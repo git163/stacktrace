@@ -43,6 +43,13 @@ if(Boost_FOUND)
     target_link_libraries(hello PRIVATE Boost::boost)
 endif()
 
+# Demo: LOG_DEBUG adapter
+add_executable(demo_log_adapter src/demo_log_adapter.cpp src/ExceptionHandler.cpp)
+target_link_libraries(demo_log_adapter PRIVATE stacktrace)
+if(Boost_FOUND)
+    target_link_libraries(demo_log_adapter PRIVATE Boost::boost)
+endif()
+
 # Unit tests
 enable_testing()
 add_executable(test_exceptions tests/test_exceptions.cpp src/ExceptionHandler.cpp)

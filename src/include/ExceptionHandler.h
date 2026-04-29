@@ -3,9 +3,18 @@
 #include <string>
 #include <functional>
 
+enum class LogLevel {
+    DEBUG,
+    INFO,
+    WARN,
+    ERROR,
+    FATAL
+};
+
 class ExceptionHandler {
 public:
     using LogHook = std::function<void(const std::string& logPath, const std::string& content)>;
+    using LogCallback = std::function<void(LogLevel level, const std::string& message)>;
 
     static void Init(const std::string& logFilename = "stacktrace.log");
     static void LogStacktrace(const std::string& reason, int signalNum = 0);
@@ -14,7 +23,11 @@ public:
     static void SetLogHook(LogHook hook);
     static LogHook GetLogHook();
 
+    static void SetLogCallback(LogCallback callback);
+    static LogCallback GetLogCallback();
+
 private:
     static std::string logFilename_;
     static LogHook logHook_;
+    static LogCallback logCallback_;
 };
