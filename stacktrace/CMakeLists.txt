@@ -92,6 +92,11 @@ if(STACKTRACE_HAS_LIBUNWIND)
     target_link_libraries(stacktrace_impl PRIVATE ${LIBUNWIND_LIBRARY})
 endif()
 
+# Linux: link with dl (for dladdr) and pthread (for thread safety)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(stacktrace_impl PRIVATE dl pthread)
+endif()
+
 # Create interface library for convenience linking
 add_library(stacktrace ALIAS stacktrace_impl)
 

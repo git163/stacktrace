@@ -29,9 +29,7 @@ namespace {
     std::mutex logMutex;
     std::atomic<bool> loggingInProgress(false);
 
-    // Async-signal-safe buffer for signal handlers
-    constexpr size_t SIGNAL_SAFE_BUF_SIZE = 65536;
-    alignas(64) char signalSafeBuffer[SIGNAL_SAFE_BUF_SIZE];
+    // Re-entrancy guard for signal handlers
     std::atomic<bool> signalSafeBufferInUse(false);
 
     // Signal-safe path needs a C-string pointer to the log filename.
