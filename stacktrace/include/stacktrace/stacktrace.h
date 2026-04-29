@@ -28,8 +28,11 @@ public:
 
     static std::string Capture(size_t maxFrames = DEFAULT_MAX_FRAMES);
 
+    static std::string ResolveAddress(void* address);
+
 private:
     void CaptureImpl();
+    std::string ToStringWithLineInfo() const;
 
     std::vector<Frame> frames_;
 };

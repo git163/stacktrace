@@ -4,6 +4,11 @@ project(HelloWorld)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Enable debug symbols and line info for better stack traces
+set(CMAKE_BUILD_TYPE RelWithDebInfo)
+set(CMAKE_CXX_FLAGS_DEBUG "-g -O0")
+set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-g -O2")
+
 # Platform detection
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_definitions(-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED)
