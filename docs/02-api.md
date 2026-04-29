@@ -1,11 +1,11 @@
 # API 接口文档
 
-## stacktrace 库
+## Stacktrace 库
 
 ### 命名空间
 
 ```cpp
-namespace stacktrace {}
+namespace StacktraceNS {}
 ```
 
 ---
@@ -19,16 +19,16 @@ namespace stacktrace {}
 #### 构造函数
 
 ```cpp
-Stacktrace(size_t max_frames = DEFAULT_MAX_FRAMES);
+explicit Stacktrace(size_t maxFrames = DEFAULT_MAX_FRAMES);
 ```
 
 **参数:**
-- `max_frames`: 最大捕获帧数，默认 64
+- `maxFrames`: 最大捕获帧数，默认 64
 
 **示例:**
 ```cpp
-stacktrace::Stacktrace st;           // 捕获默认深度
-stacktrace::Stacktrace st(128);      // 捕获更深栈
+StacktraceNS::Stacktrace st;           // 捕获默认深度
+StacktraceNS::Stacktrace st(128);    // 捕获更深栈
 ```
 
 #### 析构函数
@@ -39,39 +39,39 @@ stacktrace::Stacktrace st(128);      // 捕获更深栈
 
 #### 静态方法
 
-##### capture
+##### Capture
 
 ```cpp
-static std::string capture(size_t max_frames = DEFAULT_MAX_FRAMES);
+static std::string Capture(size_t maxFrames = DEFAULT_MAX_FRAMES);
 ```
 
 一次性捕获并返回堆栈字符串。
 
 **参数:**
-- `max_frames`: 最大捕获帧数
+- `maxFrames`: 最大捕获帧数
 
 **返回:** 格式化的堆栈字符串
 
 **示例:**
 ```cpp
-std::string trace = stacktrace::Stacktrace::capture();
+std::string trace = StacktraceNS::Stacktrace::Capture();
 
 // 在异常处理中使用
 try {
     riskyOperation();
 } catch (...) {
-    auto trace = stacktrace::Stacktrace::capture();
-    log_to_file(trace);
+    auto trace = StacktraceNS::Stacktrace::Capture();
+    logToFile(trace);
     throw;
 }
 ```
 
 #### 实例方法
 
-##### to_string
+##### ToString
 
 ```cpp
-std::string to_string() const;
+std::string ToString() const;
 ```
 
 获取格式化的堆栈字符串。
@@ -80,14 +80,14 @@ std::string to_string() const;
 
 **示例:**
 ```cpp
-stacktrace::Stacktrace st;
-std::cout << st.to_string();
+StacktraceNS::Stacktrace st;
+std::cout << st.ToString();
 ```
 
-##### to_string_simple
+##### ToStringSimple
 
 ```cpp
-std::string to_string_simple() const;
+std::string ToStringSimple() const;
 ```
 
 获取简化格式的堆栈字符串。
@@ -96,38 +96,32 @@ std::string to_string_simple() const;
 
 **示例:**
 ```cpp
-stacktrace::Stacktrace st;
-std::string simple = st.to_string_simple();
-// 输出:
-// Stacktrace (6 frames):
-//   0# main
-//   1# process_request
-//   2# handle_connection
-//   ...
+StacktraceNS::Stacktrace st;
+std::string simple = st.ToStringSimple();
 ```
 
-##### frames
+##### Frames
 
 ```cpp
-const std::vector<Frame>& frames() const;
+const std::vector<Frame>& Frames() const;
 ```
 
 获取原始帧数据。
 
 **返回:** Frame 结构体向量
 
-##### size
+##### Size
 
 ```cpp
-size_t size() const;
+size_t Size() const;
 ```
 
 获取捕获的帧数。
 
-##### empty
+##### IsEmpty
 
 ```cpp
-bool empty() const;
+bool IsEmpty() const;
 ```
 
 检查是否为空。
@@ -142,8 +136,8 @@ bool empty() const;
 struct Frame {
     void* address = nullptr;      // 指令地址
     std::string symbol;          // 函数符号名
-    std::string filename;         // 源文件路径
-    int line_number = 0;          // 行号
+    std::string filename;        // 源文件路径
+    int lineNumber = 0;          // 行号
 };
 ```
 
@@ -161,48 +155,48 @@ struct Frame {
 
 ## 全局函数
 
-### ExceptionHandler::init
+### ExceptionHandler::Init
 
 初始化异常处理器，注册信号处理和终止处理。
 
 ```cpp
-static void init(const std::string& log_filename = "stacktrace.log");
+static void Init(const std::string& logFilename = "stacktrace.log");
 ```
 
 **参数:**
-- `log_filename`: 日志文件路径，默认 `stacktrace.log`
+- `logFilename`: 日志文件路径，默认 `stacktrace.log`
 
 **示例:**
 ```cpp
 int main() {
-    ExceptionHandler::init("/var/log/myapp/crash.log");
+    ExceptionHandler::Init("/var/log/myapp/crash.log");
 
     // 或使用默认文件名
-    ExceptionHandler::init();
+    ExceptionHandler::Init();
     // ...
 }
 ```
 
 ---
 
-### ExceptionHandler::log_stacktrace
+### ExceptionHandler::LogStacktrace
 
 手动记录堆栈到日志文件。
 
 ```cpp
-static void log_stacktrace(const std::string& reason, int signal_num = 0);
+static void LogStacktrace(const std::string& reason, int signalNum = 0);
 ```
 
 **参数:**
 - `reason`: 异常原因描述
-- `signal_num`: 信号编号 (仅在信号处理中使用)
+- `signalNum`: 信号编号 (仅在信号处理中使用)
 
 **示例:**
 ```cpp
 try {
     operation();
 } catch (const std::exception& e) {
-    ExceptionHandler::log_stacktrace(
+    ExceptionHandler::LogStacktrace(
         std::string("Caught exception: ") + e.what()
     );
 }
@@ -210,20 +204,20 @@ try {
 
 ---
 
-### ExceptionHandler::get_log_filename
+### ExceptionHandler::GetLogFilename
 
 获取当前日志文件名。
 
 ```cpp
-static std::string get_log_filename();
+static std::string GetLogFilename();
 ```
 
 **返回:** 日志文件路径
 
 **示例:**
 ```cpp
-std::string log_file = ExceptionHandler::get_log_filename();
-std::cout << "Log file: " << log_file << std::endl;
+std::string logFile = ExceptionHandler::GetLogFilename();
+std::cout << "Log file: " << logFile << std::endl;
 ```
 
 ---
@@ -236,7 +230,7 @@ std::cout << "Log file: " << log_file << std::endl;
 
 ```cpp
 #define LOG_INFO(msg) \
-    std::cout << "[" << get_timestamp() << "] [INFO] " << msg << std::endl
+    std::cout << "[" << GetTimestamp() << "] [INFO] " << msg << std::endl
 ```
 
 ### LOG_ERROR
@@ -245,7 +239,7 @@ std::cout << "Log file: " << log_file << std::endl;
 
 ```cpp
 #define LOG_ERROR(msg) \
-    std::cerr << "[" << get_timestamp() << "] [ERROR] " << msg << std::endl
+    std::cerr << "[" << GetTimestamp() << "] [ERROR] " << msg << std::endl
 ```
 
 ---
@@ -255,12 +249,12 @@ std::cout << "Log file: " << log_file << std::endl;
 ### 基础用法
 
 ```cpp
-#include <stacktrace/stacktrace.h>
+#include <Stacktrace/Stacktrace.h>
 #include <iostream>
 
 int main() {
     // 捕获当前堆栈
-    auto trace = stacktrace::Stacktrace::capture();
+    auto trace = StacktraceNS::Stacktrace::Capture();
     std::cout << trace << std::endl;
     return 0;
 }
@@ -269,20 +263,21 @@ int main() {
 ### 异常处理集成
 
 ```cpp
-#include <exception_handler.h>
+#include <ExceptionHandler.h>
 #include <stdexcept>
 
-void risky_function() {
+void riskyFunction() {
     throw std::runtime_error("Something went wrong");
 }
 
 int main() {
-    ExceptionHandler::init("error.log");
+    ExceptionHandler::Init("error.log");
 
     try {
-        risky_function();
+        riskyFunction();
     } catch (const std::exception& e) {
-        ExceptionHandler::log_stacktrace(
+        // 记录异常堆栈
+        ExceptionHandler::LogStacktrace(
             std::string("Exception: ") + e.what()
         );
     }
@@ -294,10 +289,10 @@ int main() {
 ### 信号处理 (自动捕获)
 
 ```cpp
-#include <exception_handler.h>
+#include <ExceptionHandler.h>
 
 int main() {
-    ExceptionHandler::init("crash.log");
+    ExceptionHandler::Init("crash.log");
 
     // 空指针解引用会触发 SIGSEGV
     // 堆栈会自动记录到 crash.log
@@ -311,7 +306,7 @@ int main() {
 ### 多线程环境
 
 ```cpp
-#include <exception_handler.h>
+#include <ExceptionHandler.h>
 #include <thread>
 
 void worker() {
@@ -320,7 +315,7 @@ void worker() {
 }
 
 int main() {
-    ExceptionHandler::init("multithread.log");
+    ExceptionHandler::Init("multithread.log");
 
     std::thread t(worker);
     t.join();
@@ -342,8 +337,8 @@ int main() {
 
 ### 线程安全
 
-- `Stacktrace::capture()` - 线程安全
-- `ExceptionHandler::log_stacktrace()` - 线程安全
+- `Stacktrace::Capture()` - 线程安全
+- `ExceptionHandler::LogStacktrace()` - 线程安全
 
 ### 信号处理限制
 
@@ -360,14 +355,14 @@ int main() {
 
 ```cpp
 // 可用方法
-stacktrace::Stacktrace::capture();  // 使用 backtrace()
+StacktraceNS::Stacktrace::Capture();  // 使用 backtrace()
 ```
 
 ### macOS
 
 ```cpp
 // 可用方法
-stacktrace::Stacktrace::capture();  // 使用 libunwind 或 execinfo
+StacktraceNS::Stacktrace::Capture();  // 使用 libunwind 或 execinfo
 ```
 
 ### 符号解析
@@ -376,3 +371,16 @@ stacktrace::Stacktrace::capture();  // 使用 libunwind 或 execinfo
 |------|---------|---------|
 | Linux | ✓ 行号 | ✓ 函数名 |
 | macOS | ✓ 行号 | ✓ 函数名 |
+
+---
+
+## 命名规范
+
+| 类型 | 规范 | 示例 |
+|------|------|------|
+| 文件名 | 大写开头 | `ExceptionHandler.h`, `Stacktrace.cpp` |
+| 类名 | 大写开头 | `class ExceptionHandler`, `class Stacktrace` |
+| 函数名 | 大写开头 | `Init()`, `LogStacktrace()`, `Capture()` |
+| 变量名 | 小驼峰 | `logFilename`, `maxFrames`, `signalNum` |
+| 命名空间 | 大写开头 | `StacktraceNS` |
+| 成员变量 | 小驼峰+下划线 | `logFilename_` |

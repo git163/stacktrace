@@ -47,7 +47,7 @@ brew install libunwind
 ```bash
 cd /your/project/path
 git clone https://github.com/your/stacktrace.git
-# 或直接复制 stacktrace 目录到你的项目
+# 或直接复制 Stacktrace 目录到你的项目
 ```
 
 ### 1.3 快速测试
@@ -123,30 +123,30 @@ cmake --build build --config Release
 ```cmake
 # 你的项目 CMakeLists.txt
 
-# 添加 stacktrace 子目录
-add_subdirectory(stacktrace)
+# 添加 Stacktrace 子目录
+add_subdirectory(Stacktrace)
 
 # 链接到你的可执行文件
-add_executable(myapp main.cpp)
-target_link_libraries(myapp PRIVATE stacktrace)
+add_executable(myapp src/Main.cpp)
+target_link_libraries(myapp PRIVATE Stacktrace)
 ```
 
 #### 方式二: 外部项目
 
 ```cmake
 # 从系统路径使用
-find_package(stacktrace REQUIRED)
-target_link_libraries(myapp PRIVATE stacktrace::stacktrace)
+find_package(Stacktrace REQUIRED)
+target_link_libraries(myapp PRIVATE Stacktrace::Stacktrace)
 ```
 
 ### 3.2 头文件包含
 
 ```cpp
-// 使用 stacktrace 库
-#include <stacktrace/stacktrace.h>
+// 使用 Stacktrace 库
+#include <Stacktrace/Stacktrace.h>
 
-// 使用 exception_handler (在 src/include/ 下)
-#include <exception_handler.h>
+// 使用 ExceptionHandler (在 src/include/ 下)
+#include <ExceptionHandler.h>
 ```
 
 ### 3.3 完整示例
@@ -158,10 +158,10 @@ project(MyApp)
 
 set(CMAKE_CXX_STANDARD 17)
 
-add_subdirectory(stacktrace)
+add_subdirectory(Stacktrace)
 
-add_executable(myapp src/main.cpp)
-target_link_libraries(myapp PRIVATE stacktrace)
+add_executable(myapp src/Main.cpp)
+target_link_libraries(myapp PRIVATE Stacktrace)
 
 # 如果需要 Boost
 find_package(Boost REQUIRED COMPONENTS stacktrace)
@@ -175,12 +175,12 @@ target_link_libraries(myapp PRIVATE Boost::boost)
 ### 4.1 基础堆栈捕获
 
 ```cpp
-#include <stacktrace/stacktrace.h>
+#include <Stacktrace/Stacktrace.h>
 #include <iostream>
 
 int main() {
     std::cout << "=== Stack Trace ===" << std::endl;
-    std::cout << stacktrace::Stacktrace::capture() << std::endl;
+    std::cout << StacktraceNS::Stacktrace::Capture() << std::endl;
     return 0;
 }
 ```
@@ -188,23 +188,23 @@ int main() {
 ### 4.2 异常处理集成
 
 ```cpp
-#include <exception_handler.h>
+#include <ExceptionHandler.h>
 #include <stdexcept>
 #include <fstream>
 
-void risky_operation() {
+void riskyOperation() {
     throw std::runtime_error("operation failed");
 }
 
 int main() {
     // 初始化异常处理
-    ExceptionHandler::init("crash.log");
+    ExceptionHandler::Init("crash.log");
 
     try {
-        risky_operation();
+        riskyOperation();
     } catch (const std::exception& e) {
         // 记录异常堆栈
-        ExceptionHandler::log_stacktrace(
+        ExceptionHandler::LogStacktrace(
             std::string("Exception: ") + e.what()
         );
     }
@@ -216,10 +216,10 @@ int main() {
 ### 4.3 自动信号捕获
 
 ```cpp
-#include <exception_handler.h>
+#include <ExceptionHandler.h>
 
 int main() {
-    ExceptionHandler::init("crash.log");
+    ExceptionHandler::Init("crash.log");
 
     // 下面的代码如果崩溃，堆栈会自动记录
     int* p = nullptr;
@@ -232,7 +232,7 @@ int main() {
 ### 4.4 多线程应用
 
 ```cpp
-#include <exception_handler.h>
+#include <ExceptionHandler.h>
 #include <thread>
 #include <vector>
 
@@ -242,12 +242,12 @@ void worker(int id) {
             throw std::runtime_error("error in thread");
         }
     } catch (...) {
-        ExceptionHandler::log_stacktrace("Worker exception");
+        ExceptionHandler::LogStacktrace("Worker exception");
     }
 }
 
 int main() {
-    ExceptionHandler::init("crash.log");
+    ExceptionHandler::Init("crash.log");
 
     std::vector<std::thread> threads;
     for (int i = 0; i < 5; ++i) {
@@ -265,30 +265,30 @@ int main() {
 ### 4.5 自定义日志格式
 
 ```cpp
-#include <exception_handler.h>
+#include <ExceptionHandler.h>
 #include <chrono>
 #include <iomanip>
 
-std::string get_custom_timestamp() {
+std::string getCustomTimestamp() {
     auto now = std::chrono::system_clock::now();
-    auto time = std::chrono::system_clock::to_time_t(now);
+    auto timeT = std::chrono::system_clock::to_time_t(now);
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         now.time_since_epoch()) % 1000;
 
     std::ostringstream oss;
-    oss << std::put_time(std::localtime(&time), "%Y-%m-%d %H:%M:%S");
+    oss << std::put_time(std::localtime(&timeT), "%Y-%m-%d %H:%M:%S");
     oss << '.' << std::setfill('0') << std::setw(3) << ms.count();
     return oss.str();
 }
 
 int main() {
-    ExceptionHandler::init("custom_crash.log");
+    ExceptionHandler::Init("custom_crash.log");
 
     try {
         throw std::runtime_error("test");
     } catch (...) {
-        ExceptionHandler::log_stacktrace(
-            "[" + get_custom_timestamp() + "] Caught exception"
+        ExceptionHandler::LogStacktrace(
+            "[" + getCustomTimestamp() + "] Caught exception"
         );
     }
 
@@ -387,7 +387,7 @@ sudo mkdir -p /var/log/myapp
 sudo chown myapp:myapp /var/log/myapp
 
 # 在代码中初始化
-ExceptionHandler::init("/var/log/myapp/crash.log");
+ExceptionHandler::Init("/var/log/myapp/crash.log");
 ```
 
 ---
@@ -396,12 +396,12 @@ ExceptionHandler::init("/var/log/myapp/crash.log");
 
 ### 6.1 编译错误
 
-#### "stacktrace.h not found"
+#### "Stacktrace.h not found"
 
 ```cmake
 # 确保正确添加子目录
-add_subdirectory(stacktrace)
-target_include_directories(myapp PRIVATE ${CMAKE_SOURCE_DIR})
+add_subdirectory(Stacktrace)
+target_include_directories(myapp PRIVATE ${CMAKE_SOURCE_DIR}/Stacktrace/include)
 ```
 
 #### "undefined reference to backtrace"
@@ -431,13 +431,13 @@ cmake -B build -DLIBUNWIND_ROOT=/opt/homebrew
 
 1. 检查写入权限
 2. 确保目录存在
-3. 验证 `init()` 被调用
+3. 验证 `Init()` 被调用
 
 ```cpp
 // 调试
 int main() {
     try {
-        ExceptionHandler::init("/tmp/test.log");
+        ExceptionHandler::Init("/tmp/test.log");
         // ...
     } catch (const std::exception& e) {
         std::cerr << "Init failed: " << e.what() << std::endl;
@@ -469,7 +469,7 @@ set(CMAKE_EXE_LINKER_FLAGS "-Wl,-no_warn_unused_dummies")
 
 ```cpp
 std::signal(SIGSEGV, [](int) {
-    log_stacktrace("SIGSEGV");
+    LogStacktrace("SIGSEGV");
     std::_Exit(1);  // 正确
     // std::abort();  // 可能导致信号循环
 });
@@ -480,20 +480,20 @@ std::signal(SIGSEGV, [](int) {
 #### 堆栈捕获慢
 
 - 减少捕获帧数: `Stacktrace(32)` 而非默认 64
-- 延迟初始化: 仅在需要时调用 `init()`
+- 延迟初始化: 仅在需要时调用 `Init()`
 
 #### 文件写入阻塞
 
 ```cpp
 // 使用缓冲
 class BufferedLogger {
-    std::ostringstream buffer_;
-    std::mutex mutex_;
+    std::ostringstream buffer;
+    std::mutex mutex;
 public:
     void log(const std::string& msg) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        buffer_ << msg << std::endl;
-        if (buffer_.str().size() > 4096) {
+        std::lock_guard<std::mutex> lock(mutex);
+        buffer << msg << std::endl;
+        if (buffer.str().size() > 4096) {
             flush();
         }
     }
@@ -533,7 +533,38 @@ public:
 | 8 | std::runtime_error | Safe |
 | 9 | std::out_of_range | Safe |
 | 10 | std::invalid_argument | Safe |
-| ... | ... | ... |
+| 11 | std::length_error | Safe |
+| 12 | std::overflow_error | Safe |
+| 13 | std::underflow_error | Safe |
+| 14 | Re-throw Exception | Safe |
+| 15 | 多次连续异常 | Safe |
+| 16 | 内嵌异常 | Safe |
+| 17 | Async/Future | Safe |
+| 18 | Void Pointer | Crash |
+| 19 | 栈溢出 | Crash |
 | 20 | SIGABRT | Crash |
 | 21 | SIGILL | Crash |
 | 22 | SIGTRAP | Crash |
+| 23 | std::bad_alloc | Safe |
+| 24 | std::bad_cast | Safe |
+| 25 | std::bad_typeid | Safe |
+| 26 | std::bad_exception | Safe |
+| 27 | 空函数指针 | Crash |
+| 28 | 断言失败 | Safe |
+| 29 | 构造函数异常 | Safe |
+| 30 | 析构函数异常 | Crash |
+| 31 | SIGPIPE | Crash |
+| 32 | SIGSYS | Crash |
+
+---
+
+## 命名规范
+
+| 类型 | 规范 | 示例 |
+|------|------|------|
+| 文件名 | 大写开头 | `ExceptionHandler.h`, `Stacktrace.cpp` |
+| 类名 | 大写开头 | `class ExceptionHandler`, `class Stacktrace` |
+| 函数名 | 大写开头 | `Init()`, `LogStacktrace()`, `Capture()` |
+| 变量名 | 小驼峰 | `logFilename`, `maxFrames`, `signalNum` |
+| 命名空间 | 大写开头 | `StacktraceNS` |
+| 成员变量 | 小驼峰+下划线 | `logFilename_` |

@@ -1,6 +1,6 @@
-#include "exception_handler.h"
+#include "ExceptionHandler.h"
 
-#include <stacktrace/stacktrace.h>
+#include <Stacktrace/Stacktrace.h>
 #include <fstream>
 #include <iostream>
 #include <mutex>
@@ -13,30 +13,30 @@
 #include <thread>
 
 namespace {
-    std::mutex log_mutex_;
-    std::atomic<bool> logging_in_progress_(false);
+    std::mutex logMutex;
+    std::atomic<bool> loggingInProgress(false);
 }
 
-std::string ExceptionHandler::log_filename_;
+std::string ExceptionHandler::logFilename_;
 
-std::string get_timestamp() {
+std::string GetTimestamp() {
     auto now = std::chrono::system_clock::now();
-    auto time_t = std::chrono::system_clock::to_time_t(now);
+    auto timeT = std::chrono::system_clock::to_time_t(now);
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         now.time_since_epoch()) % 1000;
     std::stringstream ss;
-    ss << std::put_time(std::localtime(&time_t), "%Y-%m-%d %H:%M:%S");
+    ss << std::put_time(std::localtime(&timeT), "%Y-%m-%d %H:%M:%S");
     ss << '.' << std::setfill('0') << std::setw(3) << ms.count();
     return ss.str();
 }
 
-std::string get_thread_id() {
+std::string GetThreadId() {
     std::stringstream ss;
     ss << std::this_thread::get_id();
     return ss.str();
 }
 
-std::string get_signal_name(int sig) {
+std::string GetSignalName(int sig) {
     switch (sig) {
         case SIGSEGV: return "SIGSEGV (Invalid memory access)";
         case SIGABRT: return "SIGABRT (Abort)";
@@ -50,21 +50,21 @@ std::string get_signal_name(int sig) {
     }
 }
 
-void write_log_header(std::ofstream& ofs, const std::string& reason, int signal_num = 0) {
+void WriteLogHeader(std::ofstream& ofs, const std::string& reason, int signalNum = 0) {
     ofs << "╔════════════════════════════════════════════════════════════════════════╗" << std::endl;
     ofs << "║ STACK TRACE LOG ENTRY                                                    ║" << std::endl;
     ofs << "╠════════════════════════════════════════════════════════════════════════╣" << std::endl;
-    ofs << "║ Timestamp: " << get_timestamp() << std::endl;
-    ofs << "║ Thread ID:  " << get_thread_id() << std::endl;
+    ofs << "║ Timestamp: " << GetTimestamp() << std::endl;
+    ofs << "║ Thread ID:  " << GetThreadId() << std::endl;
     ofs << "║ Reason:     " << reason << std::endl;
-    if (signal_num > 0) {
-        ofs << "║ Signal:     " << get_signal_name(signal_num) << " (" << signal_num << ")" << std::endl;
+    if (signalNum > 0) {
+        ofs << "║ Signal:     " << GetSignalName(signalNum) << " (" << signalNum << ")" << std::endl;
     }
     ofs << "╠════════════════════════════════════════════════════════════════════════╣" << std::endl;
     ofs << "║ Stack Trace:                                                             ║" << std::endl;
     ofs << "╚════════════════════════════════════════════════════════════════════════╝" << std::endl;
 
-    ofs << stacktrace::Stacktrace::capture() << std::endl;
+    ofs << StacktraceNS::Stacktrace::Capture() << std::endl;
 
     ofs << "╔════════════════════════════════════════════════════════════════════════╗" << std::endl;
     ofs << "║ END OF STACK TRACE                                                      ║" << std::endl;
@@ -72,69 +72,69 @@ void write_log_header(std::ofstream& ofs, const std::string& reason, int signal_
     ofs << std::endl;
 }
 
-void ExceptionHandler::init(const std::string& log_filename) {
-    log_filename_ = log_filename;
+void ExceptionHandler::Init(const std::string& logFilename) {
+    logFilename_ = logFilename;
 
     std::set_terminate([]() {
-        log_stacktrace("std::terminate called (uncaught exception)");
+        LogStacktrace("std::terminate called (uncaught exception)");
         std::_Exit(1);
     });
 
     std::signal(SIGSEGV, [](int sig) {
-        log_stacktrace("SIGSEGV", sig);
+        LogStacktrace("SIGSEGV", sig);
         std::_Exit(1);
     });
     std::signal(SIGABRT, [](int sig) {
-        log_stacktrace("SIGABRT", sig);
+        LogStacktrace("SIGABRT", sig);
         std::_Exit(1);
     });
     std::signal(SIGFPE, [](int sig) {
-        log_stacktrace("SIGFPE", sig);
+        LogStacktrace("SIGFPE", sig);
         std::_Exit(1);
     });
     std::signal(SIGBUS, [](int sig) {
-        log_stacktrace("SIGBUS", sig);
+        LogStacktrace("SIGBUS", sig);
         std::_Exit(1);
     });
     std::signal(SIGILL, [](int sig) {
-        log_stacktrace("SIGILL", sig);
+        LogStacktrace("SIGILL", sig);
         std::_Exit(1);
     });
     std::signal(SIGTRAP, [](int sig) {
-        log_stacktrace("SIGTRAP", sig);
+        LogStacktrace("SIGTRAP", sig);
         std::_Exit(1);
     });
     std::signal(SIGPIPE, [](int sig) {
-        log_stacktrace("SIGPIPE", sig);
+        LogStacktrace("SIGPIPE", sig);
         std::_Exit(1);
     });
     std::signal(SIGSYS, [](int sig) {
-        log_stacktrace("SIGSYS", sig);
+        LogStacktrace("SIGSYS", sig);
         std::_Exit(1);
     });
 }
 
-void ExceptionHandler::log_stacktrace(const std::string& reason, int signal_num) {
-    if (logging_in_progress_.exchange(true)) {
-        std::cerr << "[" << get_timestamp() << "] [WARN] log_stacktrace re-entrant call detected, ignoring" << std::endl;
+void ExceptionHandler::LogStacktrace(const std::string& reason, int signalNum) {
+    if (loggingInProgress.exchange(true)) {
+        std::cerr << "[" << GetTimestamp() << "] [WARN] LogStacktrace re-entrant call detected, ignoring" << std::endl;
         return;
     }
 
-    std::lock_guard<std::mutex> lock(log_mutex_);
+    std::lock_guard<std::mutex> lock(logMutex);
 
-    std::ofstream ofs(log_filename_, std::ios::app);
+    std::ofstream ofs(logFilename_, std::ios::app);
     if (ofs) {
-        write_log_header(ofs, reason, signal_num);
-        std::cerr << "[" << get_timestamp() << "] [INFO] Stack trace logged to "
-                  << log_filename_ << std::endl;
+        WriteLogHeader(ofs, reason, signalNum);
+        std::cerr << "[" << GetTimestamp() << "] [INFO] Stack trace logged to "
+                  << logFilename_ << std::endl;
     } else {
-        std::cerr << "[" << get_timestamp() << "] [ERROR] Failed to open log file: "
-                  << log_filename_ << std::endl;
+        std::cerr << "[" << GetTimestamp() << "] [ERROR] Failed to open log file: "
+                  << logFilename_ << std::endl;
     }
 
-    logging_in_progress_ = false;
+    loggingInProgress = false;
 }
 
-std::string ExceptionHandler::get_log_filename() {
-    return log_filename_;
+std::string ExceptionHandler::GetLogFilename() {
+    return logFilename_;
 }

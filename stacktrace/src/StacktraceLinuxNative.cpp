@@ -1,6 +1,6 @@
 #if defined(STACKTRACE_PLATFORM_LINUX) && !defined(STACKTRACE_HAS_BOOST)
 
-#include "stacktrace/stacktrace.h"
+#include "Stacktrace/Stacktrace.h"
 
 #include <execinfo.h>
 #include <dlfcn.h>
@@ -9,9 +9,9 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace stacktrace {
+namespace StacktraceNS {
 
-static bool dladdr_resolve(void* address, Frame& frame) {
+static bool DladdrResolve(void* address, Frame& frame) {
     Dl_info info;
     if (dladdr(address, &info)) {
         frame.address = address;
@@ -25,25 +25,24 @@ static bool dladdr_resolve(void* address, Frame& frame) {
     return false;
 }
 
-void Stacktrace::capture_impl() {
+void Stacktrace::CaptureImpl() {
 #ifdef STACKTRACE_HAS_LIBBACKTRACE
     // If libbacktrace is available, use it (better symbol resolution)
-    // Implementation would go here
 #else
     // Use glibc backtrace
     void* buffer[DEFAULT_MAX_FRAMES];
     int size = backtrace(buffer, static_cast<int>(DEFAULT_MAX_FRAMES));
 
-    // Skip first 2 frames (capture_impl and constructor)
+    // Skip first 2 frames (CaptureImpl and constructor)
     for (int i = 2; i < size; ++i) {
         Frame frame;
         frame.address = buffer[i];
-        dladdr_resolve(buffer[i], frame);
+        DladdrResolve(buffer[i], frame);
         frames_.push_back(frame);
     }
 #endif
 }
 
-} // namespace stacktrace
+} // namespace StacktraceNS
 
 #endif // STACKTRACE_PLATFORM_LINUX && !STACKTRACE_HAS_BOOST

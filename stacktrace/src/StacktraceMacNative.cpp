@@ -1,6 +1,6 @@
 #if defined(STACKTRACE_PLATFORM_MAC) && !defined(STACKTRACE_HAS_BOOST)
 
-#include "stacktrace/stacktrace.h"
+#include "Stacktrace/Stacktrace.h"
 
 #include <cxxabi.h>
 #include <dlfcn.h>
@@ -8,9 +8,9 @@
 #include <memory>
 #include <cstdlib>
 
-namespace stacktrace {
+namespace StacktraceNS {
 
-static bool dladdr_resolve(void* address, Frame& frame) {
+static bool DladdrResolve(void* address, Frame& frame) {
     Dl_info info;
     if (dladdr(address, &info)) {
         frame.address = address;
@@ -24,7 +24,7 @@ static bool dladdr_resolve(void* address, Frame& frame) {
     return false;
 }
 
-void Stacktrace::capture_impl() {
+void Stacktrace::CaptureImpl() {
 #if defined(STACKTRACE_HAS_LIBUNWIND)
     unw_cursor_t cursor;
     unw_context_t context;
@@ -50,7 +50,7 @@ void Stacktrace::capture_impl() {
             frame.symbol = symbol;
         }
 
-        dladdr_resolve(address, frame);
+        DladdrResolve(address, frame);
         frames_.push_back(frame);
 
         if (frames_.size() >= DEFAULT_MAX_FRAMES) break;
@@ -63,12 +63,12 @@ void Stacktrace::capture_impl() {
     for (int i = 2; i < size; ++i) {
         Frame frame;
         frame.address = buffer[i];
-        dladdr_resolve(buffer[i], frame);
+        DladdrResolve(buffer[i], frame);
         frames_.push_back(frame);
     }
 #endif
 }
 
-} // namespace stacktrace
+} // namespace StacktraceNS
 
 #endif // STACKTRACE_PLATFORM_MAC && !STACKTRACE_HAS_BOOST

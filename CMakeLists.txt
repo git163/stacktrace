@@ -28,7 +28,7 @@ else()
 endif()
 
 # Main executable
-add_executable(hello src/main.cpp src/exception_handler.cpp)
+add_executable(hello src/main.cpp src/ExceptionHandler.cpp)
 
 # Link with stacktrace library
 target_link_libraries(hello PRIVATE stacktrace)

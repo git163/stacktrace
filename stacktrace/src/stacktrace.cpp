@@ -1,4 +1,4 @@
-#include "stacktrace/stacktrace.h"
+#include "Stacktrace/Stacktrace.h"
 
 #include <sstream>
 #include <iomanip>
@@ -7,26 +7,26 @@
 #include <boost/stacktrace.hpp>
 #endif
 
-namespace stacktrace {
+namespace StacktraceNS {
 
-Stacktrace::Stacktrace(size_t max_frames) {
-    frames_.reserve(max_frames);
-    capture_impl();
+Stacktrace::Stacktrace(size_t maxFrames) {
+    frames_.reserve(maxFrames);
+    CaptureImpl();
 }
 
 Stacktrace::~Stacktrace() = default;
 
-std::string Stacktrace::to_string() const {
+std::string Stacktrace::ToString() const {
 #ifdef STACKTRACE_HAS_BOOST
     std::ostringstream oss;
     oss << boost::stacktrace::stacktrace();
     return oss.str();
 #else
-    return to_string_simple();
+    return ToStringSimple();
 #endif
 }
 
-std::string Stacktrace::to_string_simple() const {
+std::string Stacktrace::ToStringSimple() const {
     std::ostringstream oss;
     oss << "Stacktrace (" << frames_.size() << " frames):\n";
 
@@ -35,7 +35,7 @@ std::string Stacktrace::to_string_simple() const {
         oss << std::setw(2) << i << "# ";
 
         if (!frame.symbol.empty()) {
-            oss << demangle(frame.symbol.c_str());
+            oss << Demangle(frame.symbol.c_str());
         } else if (frame.address) {
             oss << "0x" << std::hex << reinterpret_cast<uintptr_t>(frame.address);
         } else {
@@ -44,8 +44,8 @@ std::string Stacktrace::to_string_simple() const {
 
         if (!frame.filename.empty()) {
             oss << " in " << frame.filename;
-            if (frame.line_number > 0) {
-                oss << ":" << std::dec << frame.line_number;
+            if (frame.lineNumber > 0) {
+                oss << ":" << std::dec << frame.lineNumber;
             }
         }
 
@@ -54,19 +54,32 @@ std::string Stacktrace::to_string_simple() const {
     return oss.str();
 }
 
-std::string Stacktrace::capture(size_t max_frames) {
-    Stacktrace st(max_frames);
-    return st.to_string();
+std::string Stacktrace::Capture(size_t maxFrames) {
+    Stacktrace st(maxFrames);
+    return st.ToString();
 }
 
-// Default capture_impl when Boost is available - stacktrace is captured by Boost
-void Stacktrace::capture_impl() {
+void Stacktrace::CaptureImpl() {
 #ifdef STACKTRACE_HAS_BOOST
-    // When using Boost, the actual capture happens in to_string()
-    // This is a no-op placeholder
+    // When using Boost, the actual capture happens in ToString()
 #else
-    // Non-boost implementations define their own capture_impl
+    // Non-boost implementations define their own CaptureImpl
 #endif
 }
 
-} // namespace stacktrace
+std::string Demangle(const char* name) {
+    if (!name) return "";
+
+    int status = 0;
+    std::unique_ptr<char, decltype(&std::free)> demangled(
+        abi::__cxa_demangle(name, nullptr, nullptr, &status),
+        std::free
+    );
+
+    if (status == 0 && demangled) {
+        return demangled.get();
+    }
+    return name;
+}
+
+} // namespace StacktraceNS

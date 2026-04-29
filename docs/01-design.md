@@ -2,7 +2,7 @@
 
 ## 1. 概述
 
-`stacktrace` 是一个跨平台的 C++ 堆栈捕获库，支持在 Linux、macOS 等主流操作系统上获取调用堆栈信息。
+`Stacktrace` 是一个跨平台的 C++ 堆栈捕获库，支持在 Linux、macOS 等主流操作系统上获取调用堆栈信息。
 
 ### 1.1 设计目标
 
@@ -30,20 +30,20 @@
 ├── CMakeLists.txt                    # 主项目构建配置
 ├── src/
 │   ├── include/
-│   │   └── exception_handler.h      # 异常处理接口
-│   ├── main.cpp                     # 测试入口
-│   └── exception_handler.cpp        # 异常处理实现
-└── stacktrace/                      # stacktrace 子库
+│   │   └── ExceptionHandler.h      # 异常处理接口
+│   ├── Main.cpp                     # 测试入口
+│   └── ExceptionHandler.cpp        # 异常处理实现
+└── Stacktrace/                      # Stacktrace 子库
     ├── CMakeLists.txt
     ├── include/
-    │   └── stacktrace/
-    │       └── stacktrace.h         # 统一接口
+    │   └── Stacktrace/
+    │       └── Stacktrace.h         # 统一接口
     └── src/
-        ├── stacktrace.cpp          # 主实现 (Boost 路径)
-        ├── stacktrace_demangle.cpp  # 符号解混淆
-        ├── stacktrace_linux_native.cpp
-        ├── stacktrace_mac_native.cpp
-        └── stacktrace_fallback.cpp
+        ├── Stacktrace.cpp           # 主实现 (Boost 路径)
+        ├── StacktraceDemangle.cpp   # 符号解混淆
+        ├── StacktraceLinuxNative.cpp
+        ├── StacktraceMacNative.cpp
+        └── StacktraceFallback.cpp
 ```
 
 ### 2.2 核心组件
@@ -51,26 +51,30 @@
 #### Stacktrace 类
 
 ```cpp
+namespace StacktraceNS {
+
 class Stacktrace {
 public:
     static const size_t DEFAULT_MAX_FRAMES = 64;
 
-    Stacktrace(size_t max_frames = DEFAULT_MAX_FRAMES);
+    explicit Stacktrace(size_t maxFrames = DEFAULT_MAX_FRAMES);
     ~Stacktrace();
 
-    std::string to_string() const;
-    std::string to_string_simple() const;
+    std::string ToString() const;
+    std::string ToStringSimple() const;
 
-    const std::vector<Frame>& frames() const;
-    size_t size() const;
-    bool empty() const;
+    const std::vector<Frame>& Frames() const;
+    size_t Size() const;
+    bool IsEmpty() const;
 
-    static std::string capture(size_t max_frames = DEFAULT_MAX_FRAMES);
+    static std::string Capture(size_t maxFrames = DEFAULT_MAX_FRAMES);
 
 private:
-    void capture_impl();
+    void CaptureImpl();
     std::vector<Frame> frames_;
 };
+
+}
 ```
 
 #### Frame 结构
@@ -79,8 +83,8 @@ private:
 struct Frame {
     void* address = nullptr;      // 指令地址
     std::string symbol;           // 函数符号名 (未解混淆)
-    std::string filename;         // 源文件路径
-    int line_number = 0;           // 行号
+    std::string filename;        // 源文件路径
+    int lineNumber = 0;          // 行号
 };
 ```
 
@@ -143,7 +147,7 @@ libunwind:
 
 ```cpp
 std::signal(SIGSEGV, [](int sig) {
-    log_stacktrace("SIGSEGV", sig);
+    LogStacktrace("SIGSEGV", sig);
     std::_Exit(1);  // 使用 _Exit 而非 abort() 避免信号循环
 });
 ```
@@ -151,23 +155,23 @@ std::signal(SIGSEGV, [](int sig) {
 #### 防重入保护
 
 ```cpp
-std::atomic<bool> logging_in_progress_(false);
+std::atomic<bool> loggingInProgress(false);
 
-void log_stacktrace(const std::string& reason, int signal_num) {
+void LogStacktrace(const std::string& reason, int signalNum) {
     // 防止信号处理函数重入
-    if (logging_in_progress_.exchange(true)) return;
+    if (loggingInProgress.exchange(true)) return;
     // ... 写入日志
-    logging_in_progress_ = false;
+    loggingInProgress = false;
 }
 ```
 
 #### 互斥锁保护
 
 ```cpp
-std::mutex log_mutex_;
+std::mutex logMutex;
 
-void log_stacktrace(...) {
-    std::lock_guard<std::mutex> lock(log_mutex_);
+void LogStacktrace(...) {
+    std::lock_guard<std::mutex> lock(logMutex);
     // 写入文件
 }
 ```
@@ -189,9 +193,9 @@ void log_stacktrace(...) {
 ╠════════════════════════════════════════════════════════════════════════╣
 ║ Stack Trace:                                                             ║
 ╚════════════════════════════════════════════════════════════════════════╝
- 0# stacktrace::Stacktrace::to_string() const in ./build/hello
- 1# stacktrace::Stacktrace::capture() in ./build/hello
- 2# write_log_header(...) in ./build/hello
+ 0# StacktraceNS::Stacktrace::ToString() const in ./build/hello
+ 1# StacktraceNS::Stacktrace::Capture() in ./build/hello
+ 2# WriteLogHeader(...) in ./build/hello
  ...
 ╔════════════════════════════════════════════════════════════════════════╗
 ║ END OF STACK TRACE                                                      ║
@@ -224,7 +228,7 @@ void log_stacktrace(...) {
 #### Linux (无 Boost)
 
 ```cmake
-target_link_libraries(myapp PRIVATE stacktrace)
+target_link_libraries(myapp PRIVATE Stacktrace)
 # 自动链接: dl, pthread
 ```
 
@@ -234,7 +238,7 @@ target_link_libraries(myapp PRIVATE stacktrace)
 # 需要安装 libunwind
 brew install libunwind
 
-target_link_libraries(myapp PRIVATE stacktrace)
+target_link_libraries(myapp PRIVATE Stacktrace)
 # 自动链接: dl, pthread, unwind
 ```
 
@@ -264,3 +268,18 @@ target_link_libraries(myapp PRIVATE stacktrace)
 | 文件写入 | 0.1-1 ms |
 
 建议仅在异常/崩溃路径中捕获堆栈，避免影响正常业务性能。
+
+---
+
+## 8. 命名规范
+
+### 8.1 命名约定
+
+| 类型 | 规范 | 示例 |
+|------|------|------|
+| 文件名 | 大写开头 | `ExceptionHandler.h`, `Stacktrace.cpp` |
+| 类名 | 大写开头 | `class ExceptionHandler`, `class Stacktrace` |
+| 函数名 | 大写开头 | `Init()`, `LogStacktrace()`, `Capture()` |
+| 变量名 | 小驼峰 | `logFilename`, `maxFrames`, `signalNum` |
+| 命名空间 | 大写开头 | `StacktraceNS` |
+| 成员变量 | 小驼峰+下划线 | `logFilename_` |

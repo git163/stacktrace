@@ -3,37 +3,37 @@
 #include <string>
 #include <vector>
 
-namespace stacktrace {
+namespace StacktraceNS {
 
 struct Frame {
     void* address = nullptr;
     std::string symbol;
     std::string filename;
-    int line_number = 0;
+    int lineNumber = 0;
 };
 
 class Stacktrace {
 public:
     static const size_t DEFAULT_MAX_FRAMES = 64;
 
-    Stacktrace(size_t max_frames = DEFAULT_MAX_FRAMES);
+    explicit Stacktrace(size_t maxFrames = DEFAULT_MAX_FRAMES);
     ~Stacktrace();
 
-    std::string to_string() const;
-    std::string to_string_simple() const;
+    std::string ToString() const;
+    std::string ToStringSimple() const;
 
-    const std::vector<Frame>& frames() const { return frames_; }
-    size_t size() const { return frames_.size(); }
-    bool empty() const { return frames_.empty(); }
+    const std::vector<Frame>& Frames() const { return frames_; }
+    size_t Size() const { return frames_.size(); }
+    bool IsEmpty() const { return frames_.empty(); }
 
-    static std::string capture(size_t max_frames = DEFAULT_MAX_FRAMES);
+    static std::string Capture(size_t maxFrames = DEFAULT_MAX_FRAMES);
 
 private:
-    void capture_impl();
+    void CaptureImpl();
 
     std::vector<Frame> frames_;
 };
 
-std::string demangle(const char* name);
+std::string Demangle(const char* name);
 
-} // namespace stacktrace
+} // namespace StacktraceNS

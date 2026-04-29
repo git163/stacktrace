@@ -9,12 +9,12 @@ option(STACKTRACE_USE_LIBUNWIND "Use libunwind on macOS" ON)
 
 set(STACKTRACE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(HEADERS
-    ${STACKTRACE_INCLUDE_DIR}/stacktrace/stacktrace.h
+    ${STACKTRACE_INCLUDE_DIR}/Stacktrace/Stacktrace.h
 )
 
 set(SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/stacktrace.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/stacktrace_demangle.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Stacktrace.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/StacktraceDemangle.cpp
 )
 
 # Platform detection
@@ -40,7 +40,7 @@ endif()
 
 # Linux native implementation
 if(STACKTRACE_PLATFORM_LINUX AND NOT STACKTRACE_HAS_BOOST)
-    list(APPEND SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/stacktrace_linux_native.cpp)
+    list(APPEND SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/StacktraceLinuxNative.cpp)
     message(STATUS "Stacktrace: Using Linux native (glibc backtrace)")
 endif()
 
@@ -60,12 +60,12 @@ if(STACKTRACE_PLATFORM_MAC AND NOT STACKTRACE_HAS_BOOST)
         endif()
     endif()
 
-    list(APPEND SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/stacktrace_mac_native.cpp)
+    list(APPEND SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/StacktraceMacNative.cpp)
 endif()
 
 # Fallback for unknown platforms
 if(NOT STACKTRACE_PLATFORM_LINUX AND NOT STACKTRACE_PLATFORM_MAC)
-    list(APPEND SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/stacktrace_fallback.cpp)
+    list(APPEND SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/StacktraceFallback.cpp)
     message(WARNING "Stacktrace: Unknown platform - using fallback (addresses only)")
 endif()
 
