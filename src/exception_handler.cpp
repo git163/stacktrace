@@ -2,6 +2,7 @@
 
 #include <boost/stacktrace.hpp>
 #include <fstream>
+#include <iostream>
 #include <mutex>
 #include <csignal>
 #include <atomic>
