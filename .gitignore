@@ -16,7 +16,7 @@ compile_commands.json
 *.dSYM/
 *.gch/
 *.pdb
-
+*.log
 # IDE
 .vscode/
 .idea/
