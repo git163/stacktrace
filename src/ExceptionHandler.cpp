@@ -18,6 +18,7 @@ namespace {
 }
 
 std::string ExceptionHandler::logFilename_;
+ExceptionHandler::LogHook ExceptionHandler::logHook_;
 
 std::string GetTimestamp() {
     auto now = std::chrono::system_clock::now();
@@ -127,6 +128,16 @@ void ExceptionHandler::LogStacktrace(const std::string& reason, int signalNum) {
         WriteLogHeader(ofs, reason, signalNum);
         std::cerr << "[" << GetTimestamp() << "] [INFO] Stack trace logged to "
                   << logFilename_ << std::endl;
+
+        // Call log hook if set (for custom log forwarding, e.g., to syslog)
+        if (logHook_) {
+            std::ifstream ifs(logFilename_, std::ios::ate);
+            if (ifs) {
+                std::string content((std::istreambuf_iterator<char>(ifs)),
+                                     std::istreambuf_iterator<char>());
+                logHook_(logFilename_, content);
+            }
+        }
     } else {
         std::cerr << "[" << GetTimestamp() << "] [ERROR] Failed to open log file: "
                   << logFilename_ << std::endl;
@@ -137,4 +148,12 @@ void ExceptionHandler::LogStacktrace(const std::string& reason, int signalNum) {
 
 std::string ExceptionHandler::GetLogFilename() {
     return logFilename_;
+}
+
+void ExceptionHandler::SetLogHook(LogHook hook) {
+    logHook_ = std::move(hook);
+}
+
+ExceptionHandler::LogHook ExceptionHandler::GetLogHook() {
+    return logHook_;
 }

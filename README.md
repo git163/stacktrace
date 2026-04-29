@@ -9,18 +9,41 @@
 - **信号处理**: 捕获 SIGSEGV、SIGABRT、SIGFPE、SIGBUS、SIGILL、SIGTRAP、SIGPIPE、SIGSYS 等信号
 - **线程安全**: 安全的日志写入与重入保护
 - **C++17**: 使用现代 C++ 特性
+- **日志钩子**: 支持自定义日志处理函数，方便线上部署集成
 
 ## 快速开始
 
 ```bash
-# 配置
-cmake -B build
+# 方式一：使用构建脚本
+./scripts/build.sh
 
-# 编译
+# 方式二：手动构建
+cmake -B build
 cmake --build build
 
 # 运行测试
 ./build/hello
+```
+
+## 日志钩子使用
+
+```cpp
+#include "ExceptionHandler.h"
+
+// 自定义日志处理函数
+void myLogHook(const std::string& logPath, const std::string& content) {
+    // 可以发送到 syslog、远程日志服务等
+    printf("Log hook called: %s\n", logPath.c_str());
+}
+
+int main() {
+    // 设置日志钩子
+    ExceptionHandler::SetLogHook(myLogHook);
+
+    // 初始化
+    ExceptionHandler::Init("/var/log/myapp.log");
+    // ...
+}
 ```
 
 ## 文档

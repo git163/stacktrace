@@ -37,3 +37,12 @@ target_link_libraries(hello PRIVATE stacktrace)
 if(Boost_FOUND)
     target_link_libraries(hello PRIVATE Boost::boost)
 endif()
+
+# Unit tests
+enable_testing()
+add_executable(test_exceptions tests/test_exceptions.cpp src/ExceptionHandler.cpp)
+target_link_libraries(test_exceptions PRIVATE stacktrace)
+if(Boost_FOUND)
+    target_link_libraries(test_exceptions PRIVATE Boost::boost)
+endif()
+add_test(NAME ExceptionTests COMMAND test_exceptions)

@@ -273,23 +273,27 @@ void TestBadAlloc() {
 void TestBadCast() {
     LOG_INFO("TestBadCast: triggering bad_cast");
     struct Base { virtual ~Base() {} };
-    struct Derived : Base {};
-    Base* b = new Derived();
-    try {
-        Derived* d = dynamic_cast<Derived*>(b);
-        (void)d;
-    } catch (...) {
-        // 通常 bad_cast 不抛出而是返回 nullptr
-    }
-    delete b;
+    struct Derived1 : Base {};
+    struct Derived2 : Base {};
 
-    // 强制触发 bad_cast
-    struct A { virtual ~A() {} };
-    struct B { virtual ~B() {} };
-    struct C : A, B {};
-    A* a = new C();
-    B* bPtr = dynamic_cast<B*>(a);
-    (void)bPtr;
+    // Create an object of type Derived1, but try to cast to Derived2
+    // dynamic_cast for pointers returns nullptr on failure (no throw)
+    // dynamic_cast for references throws std::bad_cast on failure
+    Derived1* d1 = new Derived1();
+    try {
+        // Using reference cast - this will throw bad_cast if the cast is invalid
+        // because d1 points to Derived1, not Derived2
+        Base& bRef = *d1;
+        Derived2& d2Ref = dynamic_cast<Derived2&>(bRef);
+        (void)d2Ref;
+        LOG_ERROR("TestBadCast: dynamic_cast reference did not throw");
+    } catch (const std::bad_cast& e) {
+        LOG_INFO("TestBadCast: caught bad_cast: " << e.what());
+        ExceptionHandler::LogStacktrace("std::bad_cast caught");
+    } catch (...) {
+        LOG_ERROR("TestBadCast: caught unexpected exception type");
+    }
+    delete d1;
 }
 
 // Test 25: std::bad_typeid
@@ -376,6 +380,19 @@ void TestSigsys() {
     raise(SIGSYS);
 }
 
+// Test 33: Signal in child thread (SIGSEGV)
+void TestSignalInChildThread() {
+    LOG_INFO("TestSignalInChildThread: starting, will spawn thread");
+    std::thread t([]() {
+        LOG_INFO("TestSignalInChildThread: thread started, about to cause SIGSEGV");
+        int* ptr = nullptr;
+        *ptr = 42;  // This will trigger SIGSEGV
+    });
+    LOG_INFO("TestSignalInChildThread: joining thread");
+    t.join();
+    LOG_INFO("TestSignalInChildThread: thread joined");
+}
+
 // ============================================================================
 // Test Runner
 // ============================================================================
@@ -420,6 +437,7 @@ void RunTest(const std::string& name, int testCase) {
             case 30: TestExceptionInDestructor(); break;
             case 31: TestSigpipe(); break;
             case 32: TestSigsys(); break;
+            case 33: TestSignalInChildThread(); break;
             default: LOG_ERROR("Unknown test case: " << testCase);
         }
     } catch (const std::exception& e) {
@@ -476,10 +494,11 @@ int main(int argc, char* argv[]) {
         {"Exception in Destructor",                 30},
         {"Broken Pipe (SIGPIPE)",                  31},
         {"Bad System Call (SIGSYS)",               32},
+        {"Signal in Child Thread (SIGSEGV)",       33},
     };
 
-    std::vector<int> safeTests = {1, 2, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 23, 24, 25, 26, 28, 29, 30};
-    std::vector<int> crashTests = {3, 5, 6, 18, 19, 20, 21, 22, 27, 31, 32};
+    std::vector<int> safeTests = {1, 2, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 23, 24, 25, 26};
+    std::vector<int> crashTests = {3, 5, 6, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33};
 
     if (argc > 1) {
         int testCase = std::stoi(argv[1]);
